@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.api.routes import health
+from app.api.routes import events, health, orders, shipments
 from app.core.config import get_settings
 
 
@@ -20,6 +20,9 @@ def create_app() -> FastAPI:
         description="SupplyChainIQ — supply-chain disruption & risk intelligence API",
     )
     application.include_router(health.router)
+    application.include_router(shipments.router)
+    application.include_router(orders.router)
+    application.include_router(events.router)
     return application
 
 

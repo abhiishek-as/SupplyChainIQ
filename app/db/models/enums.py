@@ -30,6 +30,7 @@ class ShipmentStatus(str, Enum):
     IN_TRANSIT = "in_transit"
     DELAY_REPORTED = "delay_reported"
     WEATHER_RISK = "weather_risk"
+    OUT_FOR_DELIVERY = "out_for_delivery"
     ARRIVED_AT_WAREHOUSE = "arrived_at_warehouse"
     DELIVERED = "delivered"
     CANCELED = "canceled"
@@ -43,6 +44,7 @@ class EventType(str, Enum):
     IN_TRANSIT = "in_transit"
     DELAY_REPORTED = "delay_reported"
     WEATHER_RISK = "weather_risk"
+    OUT_FOR_DELIVERY = "out_for_delivery"
     ARRIVED_AT_WAREHOUSE = "arrived_at_warehouse"
     DELIVERED = "delivered"
 
@@ -81,6 +83,30 @@ class RiskEntityType(str, Enum):
     SUPPLIER = "supplier"
     WAREHOUSE = "warehouse"
     INVENTORY = "inventory"
+
+
+class IngestionStatus(str, Enum):
+    """Lifecycle of an ingestion run."""
+
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class DataQualitySeverity(str, Enum):
+    """Severity of a data-quality check result."""
+
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+class WeatherKind(str, Enum):
+    """Whether a weather reading is an observation or a forecast."""
+
+    CURRENT = "current"
+    FORECAST = "forecast"
+
 
 
 def enum_type(enum_cls: type[Enum]) -> SAEnum:

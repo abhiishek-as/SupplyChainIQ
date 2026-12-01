@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     app_name: str = "SupplyChainIQ"
     log_level: str = "INFO"
 
+    # Ingestion
+    ingestion_batch_size: int = 5000
+
+    # Weather integration (Open-Meteo). Disabled by default; no API key needed.
+    weather_api_enabled: bool = False
+    weather_api_base_url: str = "https://api.open-meteo.com"
+    weather_timeout_seconds: float = 10.0
+    weather_max_retries: int = 2
+
     # SQLAlchemy-style PostgreSQL URL, e.g.
     # postgresql+psycopg://user:password@localhost:5432/supplychainiq
     database_url: str = Field(..., description="SQLAlchemy PostgreSQL connection URL")

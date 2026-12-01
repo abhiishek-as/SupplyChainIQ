@@ -17,7 +17,7 @@ import pytest
 from dotenv import dotenv_values
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _ENV_FILE = REPO_ROOT / ".env"
@@ -110,3 +110,49 @@ def db_session(engine) -> Session:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+_DATA_TABLES = (
+    "weather_observations, data_quality_results, ingestion_runs, shipment_events, "
+    "alerts, risk_assessments, inventory_records, shipments, order_items, orders, "
+    "products, customers, suppliers, warehouses"
+)
+
+
+def _truncate_all(engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {_DATA_TABLES} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture()
+def session_factory(engine):
+    """Session factory bound to the test database (for committed data)."""
+    return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+
+
+@pytest.fixture()
+def api_client(engine, session_factory):
+    """A TestClient whose get_db dependency uses the isolated test database.
+
+    Data that tests commit through ``session_factory`` is visible to the API.
+    All tables are truncated before and after each test.
+    """
+    from fastapi.testclient import TestClient
+
+    from app.db.session import get_db
+    from app.main import app
+
+    def _override_get_db():
+        session = session_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = _override_get_db
+    _truncate_all(engine)
+    try:
+        yield TestClient(app), session_factory
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        _truncate_all(engine)

@@ -40,11 +40,14 @@ from app.db.models.enums import (
     AlertSeverity,
     AlertStatus,
     DataOrigin,
+    DataQualitySeverity,
     EventSourceType,
     EventType,
+    IngestionStatus,
     RiskEntityType,
     RiskMethod,
     ShipmentStatus,
+    WeatherKind,
     enum_type,
 )
 
@@ -341,3 +344,104 @@ class Alert(TimestampMixin, Base):
     resolution_note: Mapped[str | None] = mapped_column(Text)
 
     shipment: Mapped[Shipment | None] = relationship()
+
+
+class IngestionRun(Base):
+    """Audit record for a single ingestion execution."""
+
+    __tablename__ = "ingestion_runs"
+    __table_args__ = (
+        Index("ix_ingestion_runs_status", "status"),
+        Index("ix_ingestion_runs_started_at", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_file: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[IngestionStatus] = mapped_column(
+        enum_type(IngestionStatus), nullable=False, default=IngestionStatus.RUNNING
+    )
+
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    rows_read: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_inserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_skipped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    error_summary: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict | None] = mapped_column(JSONB)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    quality_results: Mapped[list[DataQualityResult]] = relationship(
+        back_populates="ingestion_run", cascade="all, delete-orphan"
+    )
+
+
+class DataQualityResult(Base):
+    """A single data-quality check outcome tied to an ingestion run."""
+
+    __tablename__ = "data_quality_results"
+    __table_args__ = (Index("ix_data_quality_results_run", "ingestion_run_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    ingestion_run_id: Mapped[int] = mapped_column(
+        ForeignKey("ingestion_runs.id"), nullable=False
+    )
+    check_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    severity: Mapped[DataQualitySeverity] = mapped_column(
+        enum_type(DataQualitySeverity), nullable=False
+    )
+    passed: Mapped[bool] = mapped_column(nullable=False, default=True)
+    affected_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    details: Mapped[dict | None] = mapped_column(JSONB)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    ingestion_run: Mapped[IngestionRun] = relationship(back_populates="quality_results")
+
+
+class WeatherObservation(Base):
+    """External weather data retrieved from a provider (e.g. Open-Meteo).
+
+    Stored with full provenance and separate forecast vs observation times.
+    Never used to fabricate historical observations.
+    """
+
+    __tablename__ = "weather_observations"
+    __table_args__ = (
+        Index("ix_weather_location", "latitude", "longitude"),
+        Index("ix_weather_retrieval_time", "retrieval_time"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False, default="open-meteo")
+    location_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    latitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    longitude: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+
+    kind: Mapped[WeatherKind] = mapped_column(
+        enum_type(WeatherKind), nullable=False, default=WeatherKind.CURRENT
+    )
+    observation_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    forecast_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retrieval_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    precipitation_mm: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    wind_speed_kmh: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    weather_code: Mapped[int | None] = mapped_column(Integer)
+
+    data_origin: Mapped[DataOrigin] = mapped_column(
+        enum_type(DataOrigin), nullable=False, default=DataOrigin.EXTERNAL
+    )
+    raw_response: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

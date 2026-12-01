@@ -7,6 +7,8 @@ autogenerate and ``create_all`` see the full schema.
 from app.db.models.entities import (
     Alert,
     Customer,
+    DataQualityResult,
+    IngestionRun,
     InventoryRecord,
     Order,
     OrderItem,
@@ -16,11 +18,14 @@ from app.db.models.entities import (
     ShipmentEvent,
     Supplier,
     Warehouse,
+    WeatherObservation,
 )
 
 __all__ = [
     "Alert",
     "Customer",
+    "DataQualityResult",
+    "IngestionRun",
     "InventoryRecord",
     "Order",
     "OrderItem",
@@ -30,4 +35,5 @@ __all__ = [
     "ShipmentEvent",
     "Supplier",
     "Warehouse",
+    "WeatherObservation",
 ]

@@ -275,8 +275,26 @@ pytest
    `delivery_status`.
 3. **Supplier / warehouse / inventory:** tables exist but stay empty until a
    supplementary dataset is approved; no synthetic rows are inserted here.
-4. **Ingestion runs / data-quality tables** from the architecture (Phase 3) are
-   deliberately deferred to the ingestion phase rather than pre-created.
+4. **Ingestion runs / data-quality tables** were added in Phase 3 (see below).
 5. **Enum storage** is VARCHAR + CHECK for migration simplicity.
 6. **`updated_at`** is maintained by SQLAlchemy `onupdate`; bulk SQL updates must
    set it explicitly.
+
+---
+
+## 9. Phase 3 additions (migration `66d3baf65143`)
+
+Three tables were added without altering existing structures:
+
+- **`ingestion_runs`** — source, file, status (`running/completed/failed`),
+  start/finish times, rows read/inserted/skipped/failed, error summary, details
+  JSONB. Indexes on `status` and `started_at`.
+- **`data_quality_results`** — per-run checks (`required_columns_present`,
+  `pii_columns_excluded`, `row_validation`, `rows_ingested`) with severity,
+  pass/fail, affected count, details; FK → `ingestion_runs`.
+- **`weather_observations`** — provider, location label, explicit lat/lon, kind
+  (`current`/`forecast`), observation/forecast/retrieval times, temperature,
+  precipitation, wind speed, weather code, `data_origin=external`, raw JSONB.
+
+See [`ingestion.md`](./ingestion.md), [`api.md`](./api.md), [`events.md`](./events.md)
+and [`weather.md`](./weather.md) for details.

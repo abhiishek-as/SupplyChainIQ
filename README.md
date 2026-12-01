@@ -15,7 +15,7 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 |---|---|
 | **1 — Project setup & dataset audit** | ✅ Implemented |
 | **2 — Database & backend foundation** | ✅ Implemented |
-| 3 — Ingestion, shipment APIs & event processing | ⬜ Not started |
+| **3 — Ingestion, shipment APIs & event processing** | ✅ Implemented |
 | 4 — Monitoring, risk scoring & alerts | ⬜ Not started |
 | 5 — ML delay prediction | ⬜ Not started |
 | 6 — Frontend & reporting | ⬜ Not started |
@@ -40,6 +40,53 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 - FastAPI app: `app/main.py` with `GET /health` and `GET /health/db`.
 - Schema & relationship docs: [`docs/database.md`](./docs/database.md).
 - Tests: `tests/unit` + `tests/integration` (isolated `supplychainiq_test` DB).
+
+## Phase 3 — ingestion, shipment APIs & event processing
+
+**Historical ingestion.** Reads `data/raw/DataCoSupplyChainDataset.csv` (Latin-1)
+in configurable batches, validates and cleans each record, excludes PII columns
+(email, password, names, street/zip), and upserts customers, products, orders,
+order items and shipments on their source keys. Re-running the pipeline is
+idempotent and inserts no duplicate records. See
+[`Docs/ingestion.md`](./Docs/ingestion.md).
+
+**Shipment & order APIs.** Paginated `GET /api/v1/shipments` with filters
+(`status`, `risk`, `delivery_status`, `order_id`, `source_order_id`), plus
+`GET /api/v1/shipments/{id}`, `GET /api/v1/shipments/{id}/events`, and
+`GET /api/v1/orders/{id}`. Responses use validated Pydantic schemas and never
+expose customer PII. See [`Docs/api.md`](./Docs/api.md).
+
+**Event ingestion & simulator.** `POST /api/v1/events` appends to an append-only
+history, ignores duplicate `event_id`s, stores event time separately from
+ingestion time, treats `delivered` as terminal, and ignores late-arriving events
+that would regress status. The deterministic simulator labels events
+`source_type=simulator` and generates created → picked_up → in_transit →
+[delay_reported] → out_for_delivery → delivered with reproducible IDs. See
+[`Docs/events.md`](./Docs/events.md).
+
+**Weather (Open-Meteo).** Retrieves current or forecast weather only for
+explicitly supplied coordinates (DataCo locations are not treated as shipment
+GPS), retries transient failures, and stores readings as external data with
+observation/forecast/retrieval timestamps and provenance. Disabled by default via
+`WEATHER_API_ENABLED`. See [`Docs/weather.md`](./Docs/weather.md).
+
+### Run Phase 3
+
+```powershell
+# Ingest the historical dataset (idempotent; safe to re-run)
+python -m pipelines.ingestion.run
+python -m pipelines.ingestion.run --limit 5000 --batch-size 5000
+
+# Generate deterministic lifecycle events for existing shipments
+python -m event_simulator.run --limit 5 --seed 42
+
+# Optional: fetch weather for explicit coordinates
+$env:WEATHER_API_ENABLED="true"
+python scripts/fetch_weather.py --location "Singapore Port (explicit)" --lat 1.2644 --lon 103.8400
+```
+
+Run the full test suite with `pytest` — see [Run the tests](#run-the-tests) for
+the database requirements.
 
 ## Dataset
 
@@ -79,6 +126,7 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 # GET http://127.0.0.1:8000/health
 # GET http://127.0.0.1:8000/health/db
+# GET http://127.0.0.1:8000/api/v1/shipments
 # OpenAPI docs: http://127.0.0.1:8000/docs
 ```
 
@@ -107,10 +155,11 @@ need no network access.
 ## Repository layout
 
 ```text
-app/            # FastAPI app, config, db models/session (Phase 2)
-alembic/        # database migrations (Phase 2)
+app/            # FastAPI app, config, db models/session, services, API routes
+alembic/        # database migrations
 pipelines/      # ingestion / validation / transformations
   validation/   # dataset audit (Phase 1)
+  ingestion/    # DataCo ingestion pipeline (Phase 3)
 event_simulator/# shipment event simulator (Phase 3)
 ml/             # features / training / evaluation / artifacts (Phase 5)
 sql/            # schema / reporting views (later phases)
@@ -118,8 +167,8 @@ dashboards/     # Power BI / Streamlit (Phase 6)
 data/raw        # raw datasets (git-ignored)
 data/processed  # processed data (git-ignored)
 data/sample     # committed sample fixture
-scripts/        # CLI tools (audit, sample generation)
+scripts/        # CLI tools (audit, sample generation, weather)
 tests/          # unit / integration / end-to-end
-docs/           # PRD, architecture, tech stack, audit, dictionary, database
+docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather
 docker-compose.yml  # local PostgreSQL 16
 ```
