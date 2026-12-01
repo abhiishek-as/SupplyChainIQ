@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import itertools
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import select
+
+from app.db.models import (
+    Customer,
+    Order,
+    OrderItem,
+    Product,
+    Shipment,
+    ShipmentEvent,
+)
+from app.db.models.enums import DataOrigin, EventSourceType, EventType, ShipmentStatus
 
 BASE_ROW = {
     "Order Id": "1001",
@@ -131,3 +143,103 @@ def seed_shipment_data(session_factory) -> dict:
             shipment_ids.append(shipment.id)
         session.commit()
     return {"order_ids": order_ids, "shipment_ids": shipment_ids}
+
+
+# --- Phase 4 helpers -------------------------------------------------------
+
+_SOURCE_SEQ = itertools.count(1)
+
+
+def ensure_simulated_customer_product(session):
+    customer = session.scalar(
+        select(Customer).where(
+            Customer.source_system == "simulator", Customer.source_customer_id == 1
+        )
+    )
+    if customer is None:
+        customer = Customer(
+            source_system="simulator", source_customer_id=1, segment="Simulated"
+        )
+        session.add(customer)
+        session.flush()
+    product = session.scalar(
+        select(Product).where(
+            Product.source_system == "simulator", Product.source_product_id == 1
+        )
+    )
+    if product is None:
+        product = Product(
+            source_system="simulator", source_product_id=1, name="Simulated Product",
+            price=Decimal("600.00"),
+        )
+        session.add(product)
+        session.flush()
+    return customer, product
+
+
+def make_shipment(
+    session,
+    key: str,
+    *,
+    data_origin: DataOrigin = DataOrigin.SIMULATED,
+    status: ShipmentStatus = ShipmentStatus.IN_TRANSIT,
+    expected_delivery_at: datetime | None = None,
+    scheduled_days: int | None = 3,
+    shipping_mode: str | None = "Standard Class",
+    order_value: Decimal | None = Decimal("600.00"),
+    events: list[tuple[EventType, datetime, datetime]] | None = None,
+    order_datetime: datetime | None = None,
+) -> Shipment:
+    """Create a shipment (plus order/item/customer) with explicit events."""
+    customer, product = ensure_simulated_customer_product(session)
+    sequence = next(_SOURCE_SEQ)
+    order = Order(
+        source_system="simulator",
+        source_order_id=3_000_000 + sequence,
+        customer_id=customer.id,
+        order_datetime=order_datetime or datetime(2026, 1, 1, tzinfo=timezone.utc),
+        order_status="PROCESSING",
+        shipping_mode=shipping_mode,
+        data_origin=data_origin,
+    )
+    session.add(order)
+    session.flush()
+    session.add(
+        OrderItem(
+            order_id=order.id,
+            product_id=product.id,
+            source_system="simulator",
+            source_order_item_id=4_000_000 + sequence,
+            quantity=1,
+            unit_price=order_value,
+            item_total=order_value,
+            sales=order_value,
+        )
+    )
+    shipment = Shipment(
+        order_id=order.id,
+        source_system="simulator",
+        source_shipment_key=key,
+        shipping_mode=shipping_mode,
+        scheduled_days=scheduled_days,
+        shipped_at=order_datetime,
+        expected_delivery_at=expected_delivery_at,
+        current_status=status,
+        data_origin=data_origin,
+    )
+    session.add(shipment)
+    session.flush()
+    for index, (event_type, event_time, ingested_at) in enumerate(events or []):
+        session.add(
+            ShipmentEvent(
+                event_id=f"{key}:{event_type.value}:{index}",
+                shipment_id=shipment.id,
+                event_type=event_type,
+                event_time=event_time,
+                ingested_at=ingested_at,
+                source_type=EventSourceType.SIMULATOR,
+                payload={"simulated": True},
+            )
+        )
+    session.flush()
+    return shipment

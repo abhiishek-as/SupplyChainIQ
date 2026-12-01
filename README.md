@@ -16,7 +16,7 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 | **1 — Project setup & dataset audit** | ✅ Implemented |
 | **2 — Database & backend foundation** | ✅ Implemented |
 | **3 — Ingestion, shipment APIs & event processing** | ✅ Implemented |
-| 4 — Monitoring, risk scoring & alerts | ⬜ Not started |
+| **4 — Monitoring, risk scoring & alerts** | ✅ Implemented |
 | 5 — ML delay prediction | ⬜ Not started |
 | 6 — Frontend & reporting | ⬜ Not started |
 | 7 — Testing, deployment & demo | ⬜ Not started |
@@ -87,6 +87,40 @@ python scripts/fetch_weather.py --location "Singapore Port (explicit)" --lat 1.2
 
 Run the full test suite with `pytest` — see [Run the tests](#run-the-tests) for
 the database requirements.
+
+## Phase 4 — monitoring, risk index & alerts
+
+**Monitoring.** Evaluates operational shipments only (non-terminal **and**
+`data_origin != historical`); historical DataCo rows are never treated as
+operational, so they cannot produce false overdue alerts. Rules (all thresholds
+in hours): overdue, inactivity, explicit delay. Conditions are tracked in
+`monitoring_states`, so an alert is created only after a condition clears and
+reoccurs — resolving while it is still active does not re-trigger. Active demos
+use clearly labelled `data_origin=simulated` fixtures. See
+[`Docs/monitoring.md`](./Docs/monitoring.md).
+
+**Heuristic risk index.** Deterministic 0–100 index (**not** a probability) with
+versioned factors split into operational signals and exposure/context factors.
+Missing core data yields `insufficient_data` with a NULL score (never "low").
+No ML; `Late_delivery_risk`/`actual_days`/`delivery_status` are never used. See
+[`Docs/risk.md`](./Docs/risk.md).
+
+**Alerts & APIs.** `GET /api/v1/alerts`, `GET /api/v1/alerts/{id}`,
+`PATCH /api/v1/alerts/{id}` (acknowledge/resolve), `GET /api/v1/risks/latest`,
+`GET /api/v1/shipments/{id}/risk`. Alerts carry rule, evidence and provenance
+(simulated data is labelled); no customer PII.
+
+### Run Phase 4
+
+```powershell
+# Labelled simulated fixtures with valid schedules (historical rows untouched)
+python scripts/seed_simulated_shipments.py --scenario overdue --count 2 --prefix demo
+python scripts/seed_simulated_shipments.py --scenario inactive --count 1 --prefix demo-inactive
+
+# Evaluate operational shipments (alerts + risk index)
+python scripts/run_monitoring.py
+python scripts/run_monitoring.py --dry-run
+```
 
 ## Dataset
 
@@ -167,8 +201,8 @@ dashboards/     # Power BI / Streamlit (Phase 6)
 data/raw        # raw datasets (git-ignored)
 data/processed  # processed data (git-ignored)
 data/sample     # committed sample fixture
-scripts/        # CLI tools (audit, sample generation, weather)
+scripts/        # CLI tools (audit, sample generation, weather, monitoring, fixtures)
 tests/          # unit / integration / end-to-end
-docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather
+docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk
 docker-compose.yml  # local PostgreSQL 16
 ```

@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -294,6 +295,7 @@ class RiskAssessment(Base):
     __table_args__ = (
         Index("ix_risk_entity", "entity_type", "entity_id"),
         Index("ix_risk_assessed_at", "assessed_at"),
+        Index("ix_risk_assessments_shipment_assessed", "shipment_id", "assessed_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -321,6 +323,9 @@ class Alert(TimestampMixin, Base):
     __table_args__ = (
         Index("ix_alerts_status", "status"),
         Index("ix_alerts_severity", "severity"),
+        Index("ix_alerts_shipment_status", "shipment_id", "status"),
+        Index("ix_alerts_rule_shipment", "rule_id", "shipment_id"),
+        Index("ix_alerts_detected_at", "detected_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -445,3 +450,32 @@ class WeatherObservation(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class MonitoringState(TimestampMixin, Base):
+    """Per-rule condition state used to create alerts only on false->true transitions.
+
+    This prevents a resolved alert from being recreated every run while its
+    condition is still active; a new alert is only produced after the condition
+    clears and later reoccurs.
+    """
+
+    __tablename__ = "monitoring_states"
+    __table_args__ = (
+        UniqueConstraint(
+            "rule_id", "entity_type", "entity_id", name="uq_monitoring_states_rule_entity"
+        ),
+        Index("ix_monitoring_states_is_triggered", "is_triggered"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    rule_id: Mapped[str] = mapped_column(String(60), nullable=False)
+    entity_type: Mapped[RiskEntityType] = mapped_column(
+        enum_type(RiskEntityType), nullable=False, default=RiskEntityType.SHIPMENT
+    )
+    entity_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+    is_triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    first_triggered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

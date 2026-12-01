@@ -298,3 +298,24 @@ Three tables were added without altering existing structures:
 
 See [`ingestion.md`](./ingestion.md), [`api.md`](./api.md), [`events.md`](./events.md)
 and [`weather.md`](./weather.md) for details.
+
+---
+
+## 10. Phase 4 additions (migration `398f9defa2da`)
+
+Phase 4 reuses `risk_assessments` and `alerts` and adds one table plus lookup
+indexes. It does **not** alter existing columns:
+
+- **`monitoring_states`** (new) — per-rule condition state:
+  `rule_id`, `entity_type`, `entity_id`, `is_triggered`, `first_triggered_at`,
+  `last_evaluated_at`, `last_cleared_at`, timestamps;
+  `UNIQUE(rule_id, entity_type, entity_id)` and an index on `is_triggered`.
+  Used to create alerts only on a false→true condition transition.
+- **Indexes added:** `ix_risk_assessments_shipment_assessed (shipment_id, assessed_at)`,
+  `ix_alerts_shipment_status (shipment_id, status)`,
+  `ix_alerts_rule_shipment (rule_id, shipment_id)`,
+  `ix_alerts_detected_at (detected_at)`.
+- **`risk_assessments.score` / `.category`** are already nullable; `insufficient_data`
+  assessments store `score = NULL`, so no column change is required.
+
+See [`monitoring.md`](./monitoring.md) and [`risk.md`](./risk.md) for details.

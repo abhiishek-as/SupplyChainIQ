@@ -113,9 +113,9 @@ def db_session(engine) -> Session:
 
 
 _DATA_TABLES = (
-    "weather_observations, data_quality_results, ingestion_runs, shipment_events, "
-    "alerts, risk_assessments, inventory_records, shipments, order_items, orders, "
-    "products, customers, suppliers, warehouses"
+    "monitoring_states, weather_observations, data_quality_results, ingestion_runs, "
+    "shipment_events, alerts, risk_assessments, inventory_records, shipments, "
+    "order_items, orders, products, customers, suppliers, warehouses"
 )
 
 
