@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     monitoring_inactivity_hours: float = 24.0
     monitoring_inactivity_high_multiplier: float = 2.0
 
+    # Delay prediction (Phase 5). Artifact paths are relative to the repo root.
+    model_path: str = "ml/artifacts/delay_model.joblib"
+    model_metadata_path: str = "ml/artifacts/delay_model_metadata.json"
+    prediction_threshold: float = 0.5
+
     # SQLAlchemy-style PostgreSQL URL, e.g.
     # postgresql+psycopg://user:password@localhost:5432/supplychainiq
     database_url: str = Field(..., description="SQLAlchemy PostgreSQL connection URL")
@@ -77,6 +82,8 @@ class Settings(BaseSettings):
             raise ValueError("MONITORING_INACTIVITY_HOURS must be > 0")
         if self.monitoring_inactivity_high_multiplier < 1:
             raise ValueError("MONITORING_INACTIVITY_HIGH_MULTIPLIER must be >= 1")
+        if not 0 < self.prediction_threshold < 1:
+            raise ValueError("PREDICTION_THRESHOLD must be between 0 and 1 (exclusive)")
         return self
 
 

@@ -17,7 +17,7 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 | **2 — Database & backend foundation** | ✅ Implemented |
 | **3 — Ingestion, shipment APIs & event processing** | ✅ Implemented |
 | **4 — Monitoring, risk scoring & alerts** | ✅ Implemented |
-| 5 — ML delay prediction | ⬜ Not started |
+| **5 — ML delay prediction** | ✅ Implemented |
 | 6 — Frontend & reporting | ⬜ Not started |
 | 7 — Testing, deployment & demo | ⬜ Not started |
 
@@ -122,6 +122,40 @@ python scripts/run_monitoring.py
 python scripts/run_monitoring.py --dry-run
 ```
 
+## Phase 5 — machine-learning delay prediction
+
+**Question:** at order placement, will the shipment be delivered later than
+scheduled? The target is the final `Delivery Status == 'Late delivery'` (verified
+equivalent to `actual_days > scheduled_days`); canceled shipments are excluded.
+`Late_delivery_risk`, actual durations and final statuses are never features
+(leakage-guarded).
+
+**Model:** a reproducible scikit-learn pipeline with a chronological 70/15/15
+split by `order_datetime`; a class-balanced logistic-regression baseline is
+compared with a random forest, selected on validation and reported on the
+held-out test split (precision, recall, F1, ROC-AUC, PR-AUC, Brier, calibration
+bins — not accuracy alone). Metadata records features, leakage exclusions,
+splits, metrics, library versions, seed and the artifact checksum. See
+[`Docs/delay_prediction.md`](./Docs/delay_prediction.md).
+
+**Prediction:** `POST /api/v1/predictions/delay` (validated input; returns
+probability, threshold, model version, and the observed outcome separately from
+the prediction) and `GET /api/v1/model/info`. If the artifact is unavailable the
+endpoint returns `503`; Phase 4 rule-based monitoring and risk scoring are
+unaffected.
+
+### Run Phase 5
+
+```powershell
+# Train/evaluate (writes the artifact + metadata under ml/artifacts/)
+python -m ml.training.train
+
+# Serve predictions
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+# POST /api/v1/predictions/delay  {"shipment_id": 1}
+# GET  /api/v1/model/info
+```
+
 ## Dataset
 
 **DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS** (Constante, Silva &
@@ -203,6 +237,6 @@ data/processed  # processed data (git-ignored)
 data/sample     # committed sample fixture
 scripts/        # CLI tools (audit, sample generation, weather, monitoring, fixtures)
 tests/          # unit / integration / end-to-end
-docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk
+docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk, delay_prediction
 docker-compose.yml  # local PostgreSQL 16
 ```

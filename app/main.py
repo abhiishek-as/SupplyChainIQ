@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.api.routes import alerts, events, health, orders, risk, shipments
+from app.api.routes import alerts, events, health, orders, predictions, risk, shipments
 from app.core.config import get_settings
 
 
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     application.include_router(events.router)
     application.include_router(alerts.router)
     application.include_router(risk.router)
+    application.include_router(predictions.router)
     return application
 
 
