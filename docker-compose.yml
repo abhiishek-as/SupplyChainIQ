@@ -1,0 +1,24 @@
+# SupplyChainIQ — local PostgreSQL for Phase 2.
+# Credentials are read from .env (never commit .env). Start with:
+#   docker compose up -d db
+services:
+  db:
+    image: postgres:16
+    container_name: supplychainiq-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-supplychainiq}
+      POSTGRES_USER: ${POSTGRES_USER:-supplychainiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - supplychainiq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-supplychainiq} -d ${POSTGRES_DB:-supplychainiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  supplychainiq_pgdata:
