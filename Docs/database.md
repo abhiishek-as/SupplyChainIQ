@@ -319,3 +319,22 @@ indexes. It does **not** alter existing columns:
   assessments store `score = NULL`, so no column change is required.
 
 See [`monitoring.md`](./monitoring.md) and [`risk.md`](./risk.md) for details.
+
+---
+
+## 11. Phase 6 reporting views (migration `c6d1e2f3a4b5`)
+
+Phase 6 adds six read-only views (no table or column changes):
+
+- `vw_shipment_overview` — shipment/order attributes and derived flags
+  (`is_valid_outcome`, `is_canceled`, `is_late`, `is_on_time`, `delay_days`,
+  `data_origin`).
+- `vw_delivery_performance` — monthly historical delivery counts, on-time/late
+  rates and average delay.
+- `vw_region_performance` — regional historical performance with sample counts.
+- `vw_risk_assessment_latest` — latest rule-based risk assessment per shipment.
+- `vw_active_alerts` — alerts with status open/acknowledged plus context.
+- `vw_data_health` — ingestion runs with quality-check counts.
+
+The dashboard API and Power BI both read these views so KPIs reconcile. See
+[`reporting.md`](./reporting.md) and [`frontend.md`](./frontend.md).

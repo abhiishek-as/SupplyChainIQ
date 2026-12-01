@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="SupplyChainIQ control tower — shipment monitoring, risk intelligence and delay prediction." />
+  <title>SupplyChainIQ — Control Tower</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232ec4b6'/%3E%3Cpath d='M20 38c0-8 14-8 14-8s14 0 14-8' stroke='%2306172a' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='38' r='5' fill='%2306172a'/%3E%3Ccircle cx='48' cy='22' r='5' fill='%2306172a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <div class="app-shell">
+    <div class="backdrop" id="backdrop" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+            <rect x="1" y="1" width="46" height="46" rx="13" fill="#2ec4b6"/>
+            <path d="M13 30c0-7 11-7 11-7s11 0 11-6" fill="none" stroke="#06172a" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="13" cy="30" r="4" fill="#06172a"/>
+            <circle cx="35" cy="17" r="4" fill="#06172a"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-word">SupplyChainIQ</span>
+          <span class="brand-sub">Control Tower</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-link" data-page="overview" href="#overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </a>
+        <a class="nav-link" data-page="shipments" href="#shipments">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>
+          <span>Shipments</span>
+        </a>
+        <a class="nav-link" data-page="risk" href="#risk">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>Risk &amp; Predictions</span>
+        </a>
+        <a class="nav-link" data-page="alerts" href="#alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1112 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M10 19a2 2 0 004 0"/></svg>
+          <span>Alerts</span>
+        </a>
+        <a class="nav-link" data-page="data-health" href="#data-health">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+          <span>Data Health</span>
+        </a>
+        <a class="nav-link" data-page="methodology" href="#methodology">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+          <span>Methodology</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Historical + simulated data</span>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="topbar-title" id="pageTitle">Overview</div>
+        <div class="topbar-right">
+          <span class="pill data-pill" id="dataModePill">Historical + simulated</span>
+          <span class="topbar-time" id="generatedAt"></span>
+          <button class="btn ghost small" id="refreshBtn" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <main class="content" id="main-content" tabindex="-1">
+        <div class="live-region" id="liveRegion" aria-live="polite" role="status"></div>
+
+        <!-- OVERVIEW -->
+        <section class="page" id="page-overview" data-title="Overview" hidden>
+          <div class="hero">
+            <p class="eyebrow">Supply chain intelligence</p>
+            <h1 class="hero-title">Control Tower <span class="accent">Overview</span></h1>
+            <p class="hero-sub">Operational visibility across historical deliveries, rule-based risk and active disruption alerts.</p>
+            <div class="hero-meta">
+              <span class="pill" id="overview-data-mode">Loading data mode…</span>
+              <span class="hero-time" id="overview-generated"></span>
+            </div>
+          </div>
+          <div id="overview-banner"></div>
+          <div class="kpi-grid" id="overview-kpis" aria-busy="true"></div>
+          <div class="grid overview-grid">
+            <article class="panel dark panel-chart">
+              <header class="panel-head">
+                <div><p class="eyebrow">Delivery performance</p><h2>Volume &amp; on-time trend</h2></div>
+                <span class="panel-note">Monthly observed deliveries · by order date</span>
+              </header>
+              <div class="chart chart-line" id="overview-trend"></div>
+            </article>
+            <article class="panel dark panel-chart">
+              <header class="panel-head">
+                <div><p class="eyebrow">Delivery outcomes</p><h2>Historical delivery outcomes</h2></div>
+                <span class="panel-note">Simulated excluded</span>
+              </header>
+              <div class="chart chart-donut" id="overview-status"></div>
+            </article>
+          </div>
+          <div class="grid overview-grid-3">
+            <article class="panel dark">
+              <header class="panel-head"><div><p class="eyebrow">Risk index</p><h2>Risk distribution</h2></div></header>
+              <div id="overview-risk"></div>
+            </article>
+            <article class="panel dark">
+              <header class="panel-head"><div><p class="eyebrow">Operational</p><h2>Alerts by severity</h2></div></header>
+              <div id="overview-alerts"></div>
+            </article>
+            <article class="panel light regional-panel">
+              <header class="panel-head"><div><p class="eyebrow">Geography</p><h2>Regional performance</h2></div><span class="panel-note">Historical observed deliveries</span></header>
+              <div class="table-wrap" id="overview-regions"></div>
+            </article>
+          </div>
+          <article class="panel light">
+            <header class="panel-head"><div><p class="eyebrow">Attention</p><h2>Recent high-risk shipments</h2></div><span class="panel-note">Rule-based risk index</span></header>
+            <div class="table-wrap" id="overview-critical"></div>
+          </article>
+        </section>
+
+        <!-- SHIPMENTS -->
+        <section class="page" id="page-shipments" data-title="Shipments" hidden>
+          <div class="page-head">
+            <div><p class="eyebrow">Operations</p><h1>Shipment register</h1><p class="page-sub">Search, filter and sort the shipment register. Historical and simulated rows are labelled.</p></div>
+          </div>
+          <div class="toolbar panel dark">
+            <div class="field grow search-field">
+              <label for="ship-q">Search</label>
+              <div class="search-control">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="6.5"></circle>
+                  <path d="M16.2 16.2 20.5 20.5"></path>
+                </svg>
+                <input id="ship-q" type="search" placeholder="Shipment, order, country, region, status" autocomplete="off" />
+              </div>
+            </div>
+            <div class="field"><label for="ship-status">Status</label>
+              <select id="ship-status">
+                <option value="">Any status</option>
+                <option value="in_transit">In transit</option>
+                <option value="delay_reported">Delay reported</option>
+                <option value="picked_up">Picked up</option>
+                <option value="out_for_delivery">Out for delivery</option>
+                <option value="arrived_at_warehouse">Arrived at warehouse</option>
+                <option value="delivered">Delivered</option>
+                <option value="canceled">Canceled</option>
+                <option value="created">Created</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </div>
+            <div class="field"><label for="ship-delivery">Delivery status</label>
+              <select id="ship-delivery">
+                <option value="">Any delivery</option>
+                <option value="Late delivery">Late delivery</option>
+                <option value="Shipping on time">Shipping on time</option>
+                <option value="Advance shipping">Advance shipping</option>
+                <option value="Shipping canceled">Shipping canceled</option>
+              </select>
+            </div>
+            <div class="field"><label for="ship-size">Rows</label>
+              <select id="ship-size"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn primary" id="ship-apply" type="button">Apply</button>
+              <button class="btn ghost" id="ship-reset" type="button">Reset</button>
+            </div>
+          </div>
+          <div class="state-inline" id="shipments-status" aria-live="polite"></div>
+          <article class="panel light">
+            <div class="table-wrap" id="shipments-table"></div>
+            <div class="pager" id="shipments-pager"></div>
+          </article>
+        </section>
+
+        <!-- SHIPMENT DETAIL -->
+        <section class="page" id="page-shipment" data-title="Shipment detail" hidden>
+          <div class="page-head">
+            <button class="btn ghost small" id="shipment-back" type="button">← Register</button>
+            <div><p class="eyebrow">Shipment</p><h1 id="shipment-title">Shipment</h1><p class="page-sub" id="shipment-sub"></p></div>
+          </div>
+          <div id="shipment-banner"></div>
+          <div class="grid detail-grid">
+            <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Observed</p><h2>Shipment record</h2></div></header><div id="shipment-summary"></div></article>
+            <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Risk index</p><h2>Latest assessment</h2></div></header><div id="shipment-risk"></div></article>
+            <article class="panel light span-2"><header class="panel-head"><div><p class="eyebrow">Predicted</p><h2>Delay prediction</h2></div><span class="panel-note">Model estimate — not an observed outcome</span></header><div id="shipment-prediction"></div></article>
+            <article class="panel light span-2"><header class="panel-head"><div><p class="eyebrow">History</p><h2>Event timeline</h2></div></header><div id="shipment-events"></div></article>
+            <article class="panel light span-2"><header class="panel-head"><div><p class="eyebrow">Operational</p><h2>Alerts for this shipment</h2></div></header><div id="shipment-alerts"></div></article>
+          </div>
+        </section>
+
+        <!-- RISK -->
+        <section class="page" id="page-risk" data-title="Risk &amp; Predictions" hidden>
+          <div class="page-head"><div><p class="eyebrow">Intelligence</p><h1>Risk &amp; Predictions</h1><p class="page-sub">Rule-based risk index and the evaluated delay-prediction model. Predictions are model estimates, never observed outcomes.</p></div></div>
+          <div id="risk-model-banner"></div>
+          <div id="risk-model" class="panel dark"></div>
+          <div class="kpi-grid" id="risk-kpis"></div>
+          <article class="panel light risk-panel">
+            <header class="panel-head">
+              <div><p class="eyebrow">Latest per shipment</p><h2>Risk assessments</h2></div>
+              <div class="field inline risk-filter"><label for="risk-category">Category</label>
+                <select id="risk-category"><option value="">All</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="insufficient_data">Insufficient data</option></select>
+              </div>
+            </header>
+            <div class="table-wrap" id="risk-table"></div>
+            <div class="pager" id="risk-pager"></div>
+          </article>
+        </section>
+
+        <!-- ALERTS -->
+        <section class="page" id="page-alerts" data-title="Alerts" hidden>
+          <div class="page-head"><div><p class="eyebrow">Operational</p><h1>Alerts</h1><p class="page-sub">Disruption alerts with severity, supporting evidence and lifecycle.</p></div></div>
+          <div class="toolbar panel dark">
+            <div class="field"><label for="alert-status">Status</label><select id="alert-status"><option value="">Any</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></div>
+            <div class="field"><label for="alert-severity">Severity</label><select id="alert-severity"><option value="">Any</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
+            <div class="toolbar-actions"><button class="btn primary" id="alert-apply" type="button">Apply</button><button class="btn ghost" id="alert-reset" type="button">Reset</button></div>
+          </div>
+          <div class="grid alerts-grid">
+            <article class="panel light"><div class="table-wrap" id="alerts-table"></div><div class="pager" id="alerts-pager"></div></article>
+            <article class="panel dark" id="alert-detail-panel"><div id="alert-detail"><div class="empty"><strong>No alert selected</strong><span>Choose an alert to inspect its evidence and lifecycle.</span></div></div></article>
+          </div>
+        </section>
+
+        <!-- DATA HEALTH -->
+        <section class="page" id="page-data-health" data-title="Data Health" hidden>
+          <div class="page-head"><div><p class="eyebrow">Trust</p><h1>Data Health</h1><p class="page-sub">Source provenance, ingestion quality and model availability.</p></div></div>
+          <div id="health-banner"></div>
+          <div class="kpi-grid" id="health-kpis"></div>
+          <div class="grid overview-grid">
+            <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Pipeline</p><h2>Ingestion runs</h2></div></header><div class="table-wrap" id="health-runs"></div></article>
+            <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Journey</p><h2>Data provenance</h2></div></header><div id="health-provenance"></div></article>
+          </div>
+          <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Machine learning</p><h2>Model status</h2></div></header><div id="health-model"></div></article>
+        </section>
+
+        <!-- METHODOLOGY -->
+        <section class="page" id="page-methodology" data-title="Methodology" hidden>
+          <div class="page-head"><div><p class="eyebrow">Transparency</p><h1>Methodology</h1><p class="page-sub">Definitions, provenance and limitations behind every metric and prediction.</p></div></div>
+          <div class="grid overview-grid">
+            <article class="panel dark span-2"><header class="panel-head"><div><p class="eyebrow">Dataset</p><h2>Source &amp; provenance</h2></div></header>
+              <div class="prose">
+                <p><strong>DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS</strong> — Constante, Silva &amp; Pereira (2019), Mendeley Data, DOI <code>10.17632/8gx2fvg2k6.3</code>, licensed <strong>CC BY 4.0</strong>.</p>
+                <p>Historical order and delivery records cover 2015–2018 (Latin-1 CSV). Simulated shipment events and fixtures are clearly labelled and never presented as live carrier or GPS tracking. Weather observations, when present, are external API data.</p>
+              </div>
+            </article>
+            <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Model</p><h2>Delay prediction</h2></div></header><div id="method-model"></div></article>
+          </div>
+          <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Definitions</p><h2>KPI &amp; risk definitions</h2></div></header><div id="method-definitions" class="defs"></div></article>
+          <article class="panel dark"><header class="panel-head"><div><p class="eyebrow">Boundaries</p><h2>Known limitations</h2></div></header><div id="method-limits" class="prose"></div></article>
+        </section>
+      </main>
+
+      <footer class="app-foot">
+        <span>SupplyChainIQ — decision support, not live carrier tracking.</span>
+        <span id="footVersion"></span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><div class="noscript">SupplyChainIQ requires JavaScript for the interactive control tower. The REST API remains available at <code>/api/v1</code> and <code>/docs</code>.</div></noscript>
+  <script src="app.js"></script>
+</body>
+</html>

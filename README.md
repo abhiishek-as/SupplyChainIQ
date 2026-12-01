@@ -18,7 +18,7 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 | **3 — Ingestion, shipment APIs & event processing** | ✅ Implemented |
 | **4 — Monitoring, risk scoring & alerts** | ✅ Implemented |
 | **5 — ML delay prediction** | ✅ Implemented |
-| 6 — Frontend & reporting | ⬜ Not started |
+| **6 — Frontend & reporting** | ✅ Implemented |
 | 7 — Testing, deployment & demo | ⬜ Not started |
 
 ## Phase 1 — dataset audit
@@ -156,6 +156,35 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 # GET  /api/v1/model/info
 ```
 
+## Phase 6 — control tower frontend & Power BI reporting
+
+**Control tower.** A dependency-free single-page app is served by FastAPI at
+`/dashboard/` using the approved visual identity: midnight-navy gradients, teal
+accents, white serif display headings, muted-blue secondary text and white/light
+data surfaces (reference: `Docs/design-reference.png`). Pages: **Overview**,
+**Shipments** (search/filter/sort/pagination + detail timeline), **Risk &
+Predictions** (heuristic risk index and delay model, predicted vs observed),
+**Alerts** (evidence, acknowledge/resolve), **Data Health** (provenance,
+freshness, model availability) and **Methodology**. Custom SVG charts with
+tooltips, loading skeletons, empty/error/stale/partial states, keyboard and
+responsive support. See [`Docs/frontend.md`](./Docs/frontend.md).
+
+**Reporting.** Six read-only SQL views (`vw_shipment_overview`,
+`vw_delivery_performance`, `vw_region_performance`,
+`vw_risk_assessment_latest`, `vw_active_alerts`, `vw_data_health`) back both the
+dashboard API and Power BI. KPI definitions and reconciliation rules are in
+[`Docs/reporting.md`](./Docs/reporting.md). Supplier/inventory reporting is
+intentionally absent because the dataset has no supporting data.
+
+### Run Phase 6
+
+```powershell
+docker compose up -d db
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+# open http://127.0.0.1:8000/dashboard/
+```
+
 ## Dataset
 
 **DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS** (Constante, Silva &
@@ -195,6 +224,7 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 # GET http://127.0.0.1:8000/health
 # GET http://127.0.0.1:8000/health/db
 # GET http://127.0.0.1:8000/api/v1/shipments
+# Control tower: http://127.0.0.1:8000/dashboard/
 # OpenAPI docs: http://127.0.0.1:8000/docs
 ```
 
@@ -231,12 +261,12 @@ pipelines/      # ingestion / validation / transformations
 event_simulator/# shipment event simulator (Phase 3)
 ml/             # features / training / evaluation / artifacts (Phase 5)
 sql/            # schema / reporting views (later phases)
-dashboards/     # Power BI / Streamlit (Phase 6)
+dashboards/     # dependency-free control-tower SPA (dashboards/web, Phase 6)
 data/raw        # raw datasets (git-ignored)
 data/processed  # processed data (git-ignored)
 data/sample     # committed sample fixture
 scripts/        # CLI tools (audit, sample generation, weather, monitoring, fixtures)
 tests/          # unit / integration / end-to-end
-docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk, delay_prediction
+docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk, delay_prediction, frontend, reporting
 docker-compose.yml  # local PostgreSQL 16
 ```

@@ -115,3 +115,18 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 # http://127.0.0.1:8000/docs
 ```
+
+## 6. Phase 6 dashboard & reporting additions
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/dashboard/overview` | KPI totals, monthly trend, delivery/risk distributions, alerts by severity, regions, recent high-risk shipments (computed from SQL reporting views). |
+| GET | `/api/v1/dashboard/data-health` | Ingestion runs, quality checks, provenance counts, events/weather/risk counts, model availability and freshness. |
+
+The shipment register also supports search and sorting:
+
+- `q` — search shipment id, source order id, delivery status, current status, country or region.
+- `sort` — one of `id`, `expected_delivery_at`, `shipped_at`, `current_status`, `delivery_status`, `source_order_id`, `order_datetime`.
+- `order` — `asc` or `desc`.
+
+`GET /api/v1/shipments` response items now include `order_country` and `order_region` for the register view. The control-tower UI is served at `/dashboard/`. See [`frontend.md`](./frontend.md) and [`reporting.md`](./reporting.md).

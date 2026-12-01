@@ -26,6 +26,8 @@ class ShipmentSummary(BaseModel):
     delivery_status: str | None = None
     shipped_at: datetime | None = None
     expected_delivery_at: datetime | None = None
+    order_country: str | None = None
+    order_region: str | None = None
     data_origin: str
 
 

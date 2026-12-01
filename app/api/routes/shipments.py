@@ -22,6 +22,15 @@ from app.services import shipments as shipments_service
 router = APIRouter(prefix="/api/v1", tags=["shipments"])
 
 RiskFilter = Literal["late", "on_time", "ahead", "canceled"]
+SortField = Literal[
+    "id",
+    "expected_delivery_at",
+    "shipped_at",
+    "current_status",
+    "delivery_status",
+    "source_order_id",
+    "order_datetime",
+]
 
 
 def _order_summary(order: Order) -> OrderSummary:
@@ -45,6 +54,8 @@ def _summary(shipment: Shipment) -> ShipmentSummary:
         delivery_status=shipment.delivery_status,
         shipped_at=shipment.shipped_at,
         expected_delivery_at=shipment.expected_delivery_at,
+        order_country=shipment.order.order_country,
+        order_region=shipment.order.order_region,
         data_origin=shipment.data_origin.value,
     )
 
@@ -85,6 +96,9 @@ def list_shipments(
     delivery_status: Annotated[str | None, Query(max_length=40)] = None,
     order_id: Annotated[int | None, Query(ge=1)] = None,
     source_order_id: Annotated[int | None, Query(ge=1)] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    sort: Annotated[SortField, Query()] = "id",
+    order: Annotated[Literal["asc", "desc"], Query()] = "asc",
     db: Session = Depends(get_db),
 ) -> Page[ShipmentSummary]:
     result = shipments_service.list_shipments(
@@ -96,6 +110,9 @@ def list_shipments(
         risk=risk,
         order_id=order_id,
         source_order_id=source_order_id,
+        search=q,
+        sort_by=sort,
+        sort_dir=order,
     )
     return Page(
         items=[_summary(s) for s in result.items],
