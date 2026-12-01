@@ -35,6 +35,10 @@ ml/artifacts/*
 # --- Logs ---
 *.log
 
+# --- Local database backups (may contain operational data) ---
+backup.sql
+*.dump
+
 # --- IDE and editor ---
 .vscode/
 

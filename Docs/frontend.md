@@ -15,7 +15,7 @@ The control tower reproduces the approved reference identity:
 - **Teal / turquoise accent** (`#4fd1c5`, `#2ec4b6`) for eyebrows, active navigation, key accents and primary buttons.
 - **White elegant serif display headings** using a system serif stack (Iowan Old Style / Palatino / Georgia) — no external font downloads.
 - **Muted blue secondary text** (`#96b0cb`) and light blue borders.
-- **White / light content surfaces** for registers, tables and data-health content, mirroring the reference's light band.
+- **Dark navy surfaces** across the app shell and pages, with light register tables for operational data; Data Health and Methodology use dark panels with subtle borders and teal accents.
 - No external frameworks, fonts, CDNs or chart libraries. Charts are hand-built SVG/HTML.
 
 Colour tokens live in `:root` in `styles.css`. Do not introduce graphite/emerald/purple themes.

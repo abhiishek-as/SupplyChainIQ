@@ -1,6 +1,8 @@
-# SupplyChainIQ — local PostgreSQL for Phase 2.
+# SupplyChainIQ local demo: PostgreSQL + FastAPI/control tower.
 # Credentials are read from .env (never commit .env). Start with:
 #   docker compose up -d db
+#   docker compose run --rm api python -m alembic upgrade head
+#   docker compose up -d api
 services:
   db:
     image: postgres:16
@@ -19,6 +21,34 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    build:
+      context: .
+    container_name: supplychainiq-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychainiq}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-supplychainiq}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      # Optional: the model is intentionally git-ignored. If absent, the API
+      # starts normally and prediction reports unavailable.
+      - ./ml/artifacts:/app/ml/artifacts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   supplychainiq_pgdata:

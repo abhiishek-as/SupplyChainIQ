@@ -2,12 +2,28 @@
 
 Real-Time Supply Chain Disruption & Risk Intelligence Platform.
 
-A Python-centric supply-chain monitoring and risk-intelligence platform:
-historical data is ingested and validated, shipment events are processed,
-operational rules raise alerts, and analytics/ML surface delay and supplier
-risk. See the planning documents in [`docs/`](./docs) for the full design.
+SupplyChainIQ is a reproducible local demo that turns historical supply-chain
+data into operational visibility: it validates and ingests DataCo records,
+tracks shipment events, computes an explainable rule-based risk index, raises
+lifecycle-managed alerts, evaluates a delay-prediction model, and serves a
+control-tower dashboard plus SQL reporting views.
 
 ---
+
+## Problem and goals
+
+Supply-chain teams need one place to see delivery performance, operational
+exceptions, shipment timelines, model estimates and data quality without
+confusing historical facts with simulated or predicted values.
+
+This project demonstrates:
+
+- reproducible historical-data ingestion with provenance and PII exclusion;
+- traceable shipment/event APIs and a deterministic simulator;
+- monitoring, explainable risk scoring and alert lifecycle management;
+- a leakage-audited ML delay-prediction baseline;
+- a dependency-free control tower with real API data;
+- SQL reporting views with documented KPI definitions.
 
 ## Phase status
 
@@ -18,187 +34,109 @@ risk. See the planning documents in [`docs/`](./docs) for the full design.
 | **3 — Ingestion, shipment APIs & event processing** | ✅ Implemented |
 | **4 — Monitoring, risk scoring & alerts** | ✅ Implemented |
 | **5 — ML delay prediction** | ✅ Implemented |
-| **6 — Frontend & reporting** | ✅ Implemented |
-| 7 — Testing, deployment & demo | ⬜ Not started |
+| **6 — Control tower & SQL reporting** | ✅ Implemented |
+| **7 — Testing, deployment & demo** | ✅ Implemented locally; hosted demo and release tag pending review |
 
-## Phase 1 — dataset audit
+## Features
 
-- Dataset audit script: `scripts/audit_dataset.py` (read-only).
-- Sample-fixture generator: `scripts/make_sample_fixture.py`.
-- Audit report: [`docs/data_audit.md`](./docs/data_audit.md).
-- Data dictionary: [`docs/data_dictionary.md`](./docs/data_dictionary.md).
+- **Data audit and ingestion:** DataCo audit, Latin-1 ingestion, PII exclusion,
+  idempotent source-key upserts, ingestion-run and data-quality tracking.
+- **Operational APIs:** paginated/searchable/sortable shipments, orders,
+  append-only shipment events, risk assessments and alerts.
+- **Monitoring:** operational-only overdue/inactivity/delay rules, state tracking
+  so resolved-but-persisting conditions do not re-alert, alert
+  acknowledge/resolve lifecycle.
+- **Risk index:** deterministic 0–100 heuristic index, never presented as an ML
+  probability; missing core inputs yield `insufficient_data`.
+- **Delay prediction:** chronological train/validation/test split, leakage
+  guards, logistic-regression baseline versus random forest, held-out metrics,
+  explicit unavailable state when the artifact is missing.
+- **Control tower:** Overview, Shipments, Shipment detail, Risk & Predictions,
+  Alerts, Data Health and Methodology pages, with loading/empty/error/stale/
+  partial states and responsive layouts.
+- **Reporting:** six read-only SQL views shared by the dashboard API and Power BI.
+- **Deployment:** local virtual-environment workflow and an optional
+  Docker Compose API + PostgreSQL runtime without auto-reload.
 
-## Phase 2 — database & backend foundation
+## Architecture
 
-- PostgreSQL 16 via `docker-compose.yml` (credentials from `.env`).
-- SQLAlchemy 2.x models + Psycopg 3: customers, products, orders, order_items,
-  shipments, shipment_events, suppliers, warehouses, inventory_records,
-  risk_assessments, alerts.
-- Alembic migrations: `alembic/versions/4118a02ba944_initial_schema.py`.
-- Connection/session management: `app/db/session.py`; settings:
-  `app/core/config.py`.
-- FastAPI app: `app/main.py` with `GET /health` and `GET /health/db`.
-- Schema & relationship docs: [`docs/database.md`](./docs/database.md).
-- Tests: `tests/unit` + `tests/integration` (isolated `supplychainiq_test` DB).
-
-## Phase 3 — ingestion, shipment APIs & event processing
-
-**Historical ingestion.** Reads `data/raw/DataCoSupplyChainDataset.csv` (Latin-1)
-in configurable batches, validates and cleans each record, excludes PII columns
-(email, password, names, street/zip), and upserts customers, products, orders,
-order items and shipments on their source keys. Re-running the pipeline is
-idempotent and inserts no duplicate records. See
-[`Docs/ingestion.md`](./Docs/ingestion.md).
-
-**Shipment & order APIs.** Paginated `GET /api/v1/shipments` with filters
-(`status`, `risk`, `delivery_status`, `order_id`, `source_order_id`), plus
-`GET /api/v1/shipments/{id}`, `GET /api/v1/shipments/{id}/events`, and
-`GET /api/v1/orders/{id}`. Responses use validated Pydantic schemas and never
-expose customer PII. See [`Docs/api.md`](./Docs/api.md).
-
-**Event ingestion & simulator.** `POST /api/v1/events` appends to an append-only
-history, ignores duplicate `event_id`s, stores event time separately from
-ingestion time, treats `delivered` as terminal, and ignores late-arriving events
-that would regress status. The deterministic simulator labels events
-`source_type=simulator` and generates created → picked_up → in_transit →
-[delay_reported] → out_for_delivery → delivered with reproducible IDs. See
-[`Docs/events.md`](./Docs/events.md).
-
-**Weather (Open-Meteo).** Retrieves current or forecast weather only for
-explicitly supplied coordinates (DataCo locations are not treated as shipment
-GPS), retries transient failures, and stores readings as external data with
-observation/forecast/retrieval timestamps and provenance. Disabled by default via
-`WEATHER_API_ENABLED`. See [`Docs/weather.md`](./Docs/weather.md).
-
-### Run Phase 3
-
-```powershell
-# Ingest the historical dataset (idempotent; safe to re-run)
-python -m pipelines.ingestion.run
-python -m pipelines.ingestion.run --limit 5000 --batch-size 5000
-
-# Generate deterministic lifecycle events for existing shipments
-python -m event_simulator.run --limit 5 --seed 42
-
-# Optional: fetch weather for explicit coordinates
-$env:WEATHER_API_ENABLED="true"
-python scripts/fetch_weather.py --location "Singapore Port (explicit)" --lat 1.2644 --lon 103.8400
+```text
+Browser
+  |
+  v
+FastAPI (app.main:app)
+  |-- /api/v1/*             REST API + OpenAPI /docs
+  |-- /dashboard/           static dependency-free SPA
+  |
+  +--> PostgreSQL 16        operational data + reporting views
+  |
+  +--> ML artifact          optional joblib delay model
+  |
+  +--> Open-Meteo           optional external weather context
+  |
+  +--> event_simulator      optional labelled demo events
 ```
 
-Run the full test suite with `pytest` — see [Run the tests](#run-the-tests) for
-the database requirements.
+The SPA and API are same-origin. Data provenance is explicit throughout:
+historical DataCo records, simulated fixtures, external weather and model
+predictions are labelled separately.
 
-## Phase 4 — monitoring, risk index & alerts
+## Tech stack and rationale
 
-**Monitoring.** Evaluates operational shipments only (non-terminal **and**
-`data_origin != historical`); historical DataCo rows are never treated as
-operational, so they cannot produce false overdue alerts. Rules (all thresholds
-in hours): overdue, inactivity, explicit delay. Conditions are tracked in
-`monitoring_states`, so an alert is created only after a condition clears and
-reoccurs — resolving while it is still active does not re-trigger. Active demos
-use clearly labelled `data_origin=simulated` fixtures. See
-[`Docs/monitoring.md`](./Docs/monitoring.md).
+| Layer | Choice | Why |
+|---|---|---|
+| Data | pandas, Python 3.12 | Auditable CSV ingestion and feature engineering |
+| Database | PostgreSQL 16 + SQLAlchemy 2.x + Psycopg 3 + Alembic | Reliable relational model, versioned migrations and reporting views |
+| API | FastAPI + Pydantic | Typed validation, OpenAPI docs and fast local iteration |
+| Frontend | Vanilla HTML/CSS/JS | No build step or external framework/CDN; easy reproducible demo |
+| ML | scikit-learn + joblib | Reproducible baseline/candidate comparison and versioned artifact |
+| Tests | pytest + FastAPI TestClient | Unit and isolated-PostgreSQL integration coverage |
+| Runtime | Docker Compose + Uvicorn | Persistent local DB and optional no-reload API container |
 
-**Heuristic risk index.** Deterministic 0–100 index (**not** a probability) with
-versioned factors split into operational signals and exposure/context factors.
-Missing core data yields `insufficient_data` with a NULL score (never "low").
-No ML; `Late_delivery_risk`/`actual_days`/`delivery_status` are never used. See
-[`Docs/risk.md`](./Docs/risk.md).
+## Dataset, licence and provenance
 
-**Alerts & APIs.** `GET /api/v1/alerts`, `GET /api/v1/alerts/{id}`,
-`PATCH /api/v1/alerts/{id}` (acknowledge/resolve), `GET /api/v1/risks/latest`,
-`GET /api/v1/shipments/{id}/risk`. Alerts carry rule, evidence and provenance
-(simulated data is labelled); no customer PII.
-
-### Run Phase 4
-
-```powershell
-# Labelled simulated fixtures with valid schedules (historical rows untouched)
-python scripts/seed_simulated_shipments.py --scenario overdue --count 2 --prefix demo
-python scripts/seed_simulated_shipments.py --scenario inactive --count 1 --prefix demo-inactive
-
-# Evaluate operational shipments (alerts + risk index)
-python scripts/run_monitoring.py
-python scripts/run_monitoring.py --dry-run
-```
-
-## Phase 5 — machine-learning delay prediction
-
-**Question:** at order placement, will the shipment be delivered later than
-scheduled? The target is the final `Delivery Status == 'Late delivery'` (verified
-equivalent to `actual_days > scheduled_days`); canceled shipments are excluded.
-`Late_delivery_risk`, actual durations and final statuses are never features
-(leakage-guarded).
-
-**Model:** a reproducible scikit-learn pipeline with a chronological 70/15/15
-split by `order_datetime`; a class-balanced logistic-regression baseline is
-compared with a random forest, selected on validation and reported on the
-held-out test split (precision, recall, F1, ROC-AUC, PR-AUC, Brier, calibration
-bins — not accuracy alone). Metadata records features, leakage exclusions,
-splits, metrics, library versions, seed and the artifact checksum. See
-[`Docs/delay_prediction.md`](./Docs/delay_prediction.md).
-
-**Prediction:** `POST /api/v1/predictions/delay` (validated input; returns
-probability, threshold, model version, and the observed outcome separately from
-the prediction) and `GET /api/v1/model/info`. If the artifact is unavailable the
-endpoint returns `503`; Phase 4 rule-based monitoring and risk scoring are
-unaffected.
-
-### Run Phase 5
-
-```powershell
-# Train/evaluate (writes the artifact + metadata under ml/artifacts/)
-python -m ml.training.train
-
-# Serve predictions
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-# POST /api/v1/predictions/delay  {"shipment_id": 1}
-# GET  /api/v1/model/info
-```
-
-## Phase 6 — control tower frontend & Power BI reporting
-
-**Control tower.** A dependency-free single-page app is served by FastAPI at
-`/dashboard/` using the approved visual identity: midnight-navy gradients, teal
-accents, white serif display headings, muted-blue secondary text and white/light
-data surfaces (reference: `Docs/design-reference.png`). Pages: **Overview**,
-**Shipments** (search/filter/sort/pagination + detail timeline), **Risk &
-Predictions** (heuristic risk index and delay model, predicted vs observed),
-**Alerts** (evidence, acknowledge/resolve), **Data Health** (provenance,
-freshness, model availability) and **Methodology**. Custom SVG charts with
-tooltips, loading skeletons, empty/error/stale/partial states, keyboard and
-responsive support. See [`Docs/frontend.md`](./Docs/frontend.md).
-
-**Reporting.** Six read-only SQL views (`vw_shipment_overview`,
-`vw_delivery_performance`, `vw_region_performance`,
-`vw_risk_assessment_latest`, `vw_active_alerts`, `vw_data_health`) back both the
-dashboard API and Power BI. KPI definitions and reconciliation rules are in
-[`Docs/reporting.md`](./Docs/reporting.md). Supplier/inventory reporting is
-intentionally absent because the dataset has no supporting data.
-
-### Run Phase 6
-
-```powershell
-docker compose up -d db
-python -m alembic upgrade head
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-# open http://127.0.0.1:8000/dashboard/
-```
-
-## Dataset
-
-**DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS** (Constante, Silva &
-Pereira, 2019) — Mendeley Data, DOI `10.17632/8gx2fvg2k6.3`, licensed
+**DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS** — Constante, Silva &
+Pereira (2019), Mendeley Data, DOI
+[`10.17632/8gx2fvg2k6.3`](https://doi.org/10.17632/8gx2fvg2k6.3), licensed
 **CC BY 4.0**.
 
-- 180,519 rows × 53 columns, Latin-1 encoded, 2015–2018.
-- Full dataset is **not committed** (≈91.5 MB) — it lives in `data/raw/`
-  (git-ignored). Download link and checksum are in
-  [`docs/data_audit.md`](./docs/data_audit.md).
-- A 150-row sample with PII-like columns removed is committed in
-  `data/sample/` with attribution.
+- 180,519 rows × 53 columns, Latin-1, covering 2015–2018.
+- The full dataset is **not committed**; place it at
+  `data/raw/DataCoSupplyChainDataset.csv`.
+- Official link, checksum and audit evidence: [`Docs/data_audit.md`](./Docs/data_audit.md).
+- A 150-row, PII-reduced sample is committed in `data/sample/` with attribution.
+- Model artifacts are generated locally and git-ignored; their metadata records
+  the checksum and evaluation split.
 
-## Setup
+## Repository layout
+
+```text
+app/                 FastAPI app, config, DB models/session, services, API routes
+alembic/             schema and reporting-view migrations
+pipelines/           dataset audit and DataCo ingestion
+event_simulator/     deterministic labelled event simulator
+ml/                  feature engineering, training and git-ignored artifacts
+dashboards/web/      dependency-free control-tower SPA
+data/                raw/processed (git-ignored) and licensed sample fixture
+scripts/             audit, weather, monitoring and simulated-fixture CLIs
+tests/               unit + isolated-PostgreSQL integration tests
+Docs/                design, data, API, monitoring, ML, frontend and deployment docs
+Dockerfile           non-reload API image
+.dockerignore        keeps secrets, raw data, tests and artifacts out of the image
+docker-compose.yml   PostgreSQL + optional API container
+```
+
+## Prerequisites
+
+- Python 3.12
+- Git
+- Docker Desktop with Docker Compose v2
+- PowerShell or equivalent shell
+- Optional: Power BI Desktop for the reporting views
+
+## Quick start — local demo
+
+Run from the repository root.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -206,67 +144,193 @@ py -3.12 -m venv .venv
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# edit .env (or keep local placeholders); confirm POSTGRES_PORT and DATABASE_URL match
 ```
 
-### Start PostgreSQL and apply migrations
+Start PostgreSQL and apply migrations:
 
 ```powershell
 docker compose up -d db
-docker compose ps                 # wait for "healthy"
+docker compose ps                 # wait for healthy
 python -m alembic upgrade head
+python -m alembic current
 ```
 
-### Run the API
+Load the historical dataset (download details in `Docs/data_audit.md`):
 
 ```powershell
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-# GET http://127.0.0.1:8000/health
-# GET http://127.0.0.1:8000/health/db
-# GET http://127.0.0.1:8000/api/v1/shipments
-# Control tower: http://127.0.0.1:8000/dashboard/
-# OpenAPI docs: http://127.0.0.1:8000/docs
+python scripts/audit_dataset.py data/raw --json audit_report.json
+python -m pipelines.ingestion.run
 ```
 
-## Run the dataset audit
+Optional demo fixtures, monitoring and model:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-python scripts\audit_dataset.py data\raw --json audit_report.json
+python scripts/seed_simulated_shipments.py --scenario overdue --count 2 --prefix demo
+python scripts/run_monitoring.py
+python -m event_simulator.run --limit 5 --seed 42
+python -m ml.training.train
 ```
 
-Place the downloaded `DataCoSupplyChainDataset.csv` in `data/raw/` first
-(official download link in `docs/data_audit.md`).
-
-## Run the tests
+Start the API without development reload:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open:
+
+- Control tower: <http://127.0.0.1:8000/dashboard/>
+- API docs: <http://127.0.0.1:8000/docs>
+- Liveness: <http://127.0.0.1:8000/health>
+- Database readiness: <http://127.0.0.1:8000/health/db>
+
+For development only, add `--reload`.
+
+## Quick start — Docker demo
+
+```powershell
+Copy-Item .env.example .env
+docker compose build api
+docker compose up -d db
+docker compose run --rm api python -m alembic upgrade head
+docker compose up -d api
+docker compose ps
+```
+
+Open <http://127.0.0.1:8000/dashboard/>. The API container uses
+`db:5432` internally; the host database remains on port 5433. Run ingestion and
+the simulator from the host virtual environment. `./ml/artifacts` is mounted
+read-only; if it is absent, the API still starts and prediction reports
+unavailable. See [`Docs/deployment.md`](./Docs/deployment.md) for logs, backups,
+restore and teardown.
+
+## Environment variables
+
+`Copy-Item .env.example .env`; never commit `.env`. Key variables:
+
+| Variable | Local value / purpose |
+|---|---|
+| `POSTGRES_PORT` | Host DB port, default `5433` |
+| `DATABASE_URL` | Host SQLAlchemy URL, matching `POSTGRES_PORT` |
+| `TEST_DATABASE_URL` | Isolated `supplychainiq_test` database |
+| `API_PORT` | Host API/control-tower port, default `8000` |
+| `WEATHER_API_ENABLED` | Open-Meteo integration, disabled by default |
+| `MODEL_PATH`, `MODEL_METADATA_PATH` | Optional model artifact/metadata |
+| `PREDICTION_THRESHOLD` | Model threshold |
+| `MONITORING_*` | Alert thresholds, all in hours |
+
+The full reference is in `.env.example` and
+[`Docs/deployment.md`](./Docs/deployment.md).
+
+## Database migrations, ingestion and reporting
+
+```powershell
+python -m alembic upgrade head
+python -m pipelines.ingestion.run
+python -m alembic current
+```
+
+The six reporting views are created by the Phase 6 Alembic migration and back
+both `/api/v1/dashboard/*` and Power BI:
+`vw_shipment_overview`, `vw_delivery_performance`, `vw_region_performance`,
+`vw_risk_assessment_latest`, `vw_active_alerts`, `vw_data_health`.
+
+KPI definitions and reconciliation: [`Docs/reporting.md`](./Docs/reporting.md).
+No Power BI `.pbix` is committed; the views and connection instructions are the
+deliverable foundation, and Power BI-side reconciliation remains unverified.
+
+## ML evaluation summary
+
+Target: final `Delivery Status == 'Late delivery'` at order placement; canceled
+shipments are excluded and post-outcome fields are leakage-guarded.
+
+Chronological held-out test split (n = 9,436), selected random forest:
+
+| Metric | Value |
+|---|---|
+| Precision | 89.7% |
+| Recall | 58.7% |
+| F1 | 71.0% |
+| ROC-AUC | 77.9% |
+| PR-AUC | 85.9% |
+| Brier score | 0.1778 |
+
+The model is an uncalibrated estimate, not an observed outcome. Full target,
+feature-availability and leakage details: [`Docs/delay_prediction.md`](./Docs/delay_prediction.md).
+
+## Demo runbook
+
+1. Start PostgreSQL, apply migrations and ensure historical data is ingested.
+2. Start the API without `--reload`; open `/dashboard/`.
+3. Explain the “Historical + simulated” scope and provenance labels.
+4. Show Overview KPIs, trend and regional performance.
+5. Search/filter/sort the Shipments register; open a shipment timeline.
+6. Open Risk & Predictions; distinguish the heuristic risk index from the
+   held-out ML estimate.
+7. Run a prediction if the artifact exists; otherwise show the unavailable state
+   and rule-based fallback.
+8. Open Alerts, inspect evidence, acknowledge/resolve an alert.
+9. Open Data Health and Methodology; explain freshness, ingestion quality,
+   definitions and limitations.
+10. Optionally run the simulator and show a labelled simulated event.
+11. Stop the simulator/API; `docker compose down` preserves the local DB volume.
+
+Supplier performance is intentionally absent because the dataset has no
+supplier, warehouse or inventory data. No live carrier/GPS tracking is claimed.
+
+## Tests
+
+```powershell
 pytest
 ```
 
-Unit tests need no database. Integration tests require PostgreSQL to be running
-(`docker compose up -d db`); they use an isolated `supplychainiq_test` database
-and roll back every test. The dataset-audit tests use small temporary CSVs and
-need no network access.
+Latest local run: **154 passed** (1 Starlette/httpx deprecation warning) in
+20.20 seconds. Unit tests need no database; integration tests require
+PostgreSQL and use an isolated test database that is rebuilt from migrations and
+rolled back per test.
 
-## Repository layout
+The Phase 7 demo-journey test
+(`tests/integration/test_demo_workflow.py`) covers overview KPIs, search,
+shipment detail/events, risk, alert acknowledge/resolve, Data Health and model
+info in one API-level journey.
 
-```text
-app/            # FastAPI app, config, db models/session, services, API routes
-alembic/        # database migrations
-pipelines/      # ingestion / validation / transformations
-  validation/   # dataset audit (Phase 1)
-  ingestion/    # DataCo ingestion pipeline (Phase 3)
-event_simulator/# shipment event simulator (Phase 3)
-ml/             # features / training / evaluation / artifacts (Phase 5)
-sql/            # schema / reporting views (later phases)
-dashboards/     # dependency-free control-tower SPA (dashboards/web, Phase 6)
-data/raw        # raw datasets (git-ignored)
-data/processed  # processed data (git-ignored)
-data/sample     # committed sample fixture
-scripts/        # CLI tools (audit, sample generation, weather, monitoring, fixtures)
-tests/          # unit / integration / end-to-end
-docs/           # PRD, docs, audit, dictionary, database, ingestion, api, events, weather, monitoring, risk, delay_prediction, frontend, reporting
-docker-compose.yml  # local PostgreSQL 16
-```
+Docker deployment was smoke-tested with `/health`, `/health/db`,
+`/dashboard/`, `/api/v1/dashboard/overview`, `/api/v1/model/info` and a
+successful `POST /api/v1/predictions/delay`.
+
+## Security and known limitations
+
+- Local/restricted demo only: **no authentication, authorization or rate
+  limiting**. Do not expose it publicly without adding them.
+- `.env`, raw datasets and model artifacts are git-ignored and excluded from the
+  Docker image; `.env.example` contains placeholders only.
+- Static 2015–2018 snapshot; no live feed, supplier/warehouse/inventory data, GPS
+  or carrier tracking.
+- No committed Power BI `.pbix`; SQL views and connection/KPI documentation are
+  provided, but Power BI reconciliation is unverified.
+- ML probabilities may be uncalibrated; held-out metrics and limitations are
+  recorded with the artifact.
+- Alert PATCH concurrency is not row-locked; the model-info availability check
+  verifies file presence, not loadability/checksum.
+- No hosted demo, structured request IDs, rate limiting or external log
+  aggregation.
+- The Phase 7 tag `v1.0.0-demo` is pending review and commit.
+
+## Documentation
+
+- [Phase roadmap](./Docs/phase_distribution.md)
+- [Architecture](./Docs/architecture.md)
+- [Dataset audit](./Docs/data_audit.md) and [dictionary](./Docs/data_dictionary.md)
+- [Database](./Docs/database.md) and [API](./Docs/api.md)
+- [Ingestion](./Docs/ingestion.md), [events](./Docs/events.md), [weather](./Docs/weather.md)
+- [Monitoring](./Docs/monitoring.md) and [risk index](./Docs/risk.md)
+- [Delay prediction](./Docs/delay_prediction.md)
+- [Control tower](./Docs/frontend.md) and [reporting](./Docs/reporting.md)
+- [Deployment and operations](./Docs/deployment.md)
+- Visual reference: [`Docs/design-reference.png`](./Docs/design-reference.png)
+
+## Release
+
+The reviewed Phase 7 implementation is ready to commit after approval. The
+roadmap’s `v1.0.0-demo` tag should be created only after that commit and review;
+nothing is tagged or pushed by the current working tree.
