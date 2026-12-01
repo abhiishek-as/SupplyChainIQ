@@ -1,26 +1,46 @@
-# Environment variables and secrets
+# --- Environment variables and secrets ---
 .env
 .env.*
-
 # Allow the example environment file
 !.env.example
 
-# Python virtual environments
+# --- Python virtual environments ---
 .venv/
 venv/
 env/
 
-# Python cache
+# --- Python cache and tooling ---
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# IDE and editor
-.vscode/
+# --- Raw / processed datasets (never commit full datasets) ---
+# Keep the small, license-permitted sample fixture; ignore the rest.
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/sample/.gitkeep
+!data/sample/**
+!data/processed/.gitkeep
 
-# Logs
+# --- Generated ML artifacts ---
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+
+# --- Logs ---
 *.log
 
-# OS files
+# --- IDE and editor ---
+.vscode/
+
+# --- OS files ---
 .DS_Store
 Thumbs.db
+
+# Command Code local session data
+.commandcode/

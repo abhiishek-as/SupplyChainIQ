@@ -1,0 +1,8 @@
+# SupplyChainIQ — Phase 1 dependencies only.
+# Scope: project setup + dataset audit. No database, API, or ML packages yet.
+# Pinned to the exact versions verified on Python 3.12.
+
+pandas==3.0.3
+numpy==2.4.6
+python-dotenv==1.2.3
+pytest==9.2.0
